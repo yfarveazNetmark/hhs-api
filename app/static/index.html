@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medicaid Claims – NPI Lookup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --text-muted: #71717a;
+      --accent: #22c55e;
+      --accent-dim: #16a34a;
+      --danger: #ef4444;
+      --radius: 10px;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin: 0 0 0.5rem 0;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+    .search {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+    }
+    .search input {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+    }
+    .search input::placeholder {
+      color: var(--text-muted);
+    }
+    .search input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .search button {
+      padding: 0.75rem 1.5rem;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+    .search button:hover {
+      background: var(--accent-dim);
+    }
+    .search button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .message {
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-bottom: 1.5rem;
+      font-size: 0.9rem;
+    }
+    .message.error {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .message.empty {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .summary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .summary h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .totals {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 1rem;
+      padding: 1.25rem;
+    }
+    .totals .card {
+      background: var(--bg);
+      border-radius: var(--radius);
+      padding: 1rem;
+      border: 1px solid var(--border);
+    }
+    .totals .card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+    .totals .card .value {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.1rem;
+      font-weight: 500;
+    }
+    .totals .card .value.money {
+      color: var(--accent);
+    }
+    .section {
+      padding: 0 1.25rem 1.25rem;
+    }
+    .section h3 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 0 0 0.75rem 0;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    td {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.85rem;
+    }
+    td.num {
+      text-align: right;
+    }
+    td.money {
+      color: var(--accent);
+    }
+    .loading {
+      color: var(--text-muted);
+      padding: 1.5rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Medicaid Claims</h1>
+    <p class="sub">Look up summary by Billing Provider NPI</p>
+
+    <form class="search" id="form" novalidate>
+      <input
+        type="text"
+        id="npi"
+        name="npi"
+        placeholder="Enter BILLING_PROVIDER_NPI_NUM (e.g. 1234567890)"
+        autocomplete="off"
+        autofocus
+      />
+      <button type="submit" id="go">Go</button>
+    </form>
+
+    <div id="message" class="message" style="display: none;"></div>
+    <div id="result" class="summary" style="display: none;"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('form');
+    const npiInput = document.getElementById('npi');
+    const goBtn = document.getElementById('go');
+    const messageEl = document.getElementById('message');
+    const resultEl = document.getElementById('result');
+
+    function showMessage(text, isError = false) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + (isError ? 'error' : 'empty');
+      messageEl.style.display = 'block';
+      resultEl.style.display = 'none';
+    }
+
+    function hideMessage() {
+      messageEl.style.display = 'none';
+    }
+
+    function showLoading() {
+      resultEl.innerHTML = '<div class="loading">Loading summary…</div>';
+      resultEl.style.display = 'block';
+      hideMessage();
+    }
+
+    function formatNum(n) {
+      if (n == null) return '—';
+      return Number(n).toLocaleString();
+    }
+
+    function formatMoney(n) {
+      if (n == null) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function renderSummary(data) {
+      if (data.record_count === 0) {
+        showMessage('No records found for this NPI.', false);
+        return;
+      }
+
+      hideMessage();
+      let html = '<h2>Summary for NPI ' + escapeHtml(data.npi) + '</h2>';
+      html += '<div class="totals">';
+      html += '<div class="card"><div class="label">Record lines</div><div class="value">' + formatNum(data.record_count) + '</div></div>';
+      html += '<div class="card"><div class="label">Total claims</div><div class="value">' + formatNum(data.total_claims) + '</div></div>';
+      html += '<div class="card"><div class="label">Total paid</div><div class="value money">' + formatMoney(data.total_paid) + '</div></div>';
+      html += '<div class="card"><div class="label">Unique beneficiaries</div><div class="value">' + formatNum(data.total_unique_beneficiaries) + '</div></div>';
+      html += '</div>';
+
+      if (data.by_hcpcs && data.by_hcpcs.length) {
+        html += '<div class="section"><h3>Top HCPCS codes (by claim count)</h3>';
+        html += '<table><thead><tr><th>HCPCS</th><th class="num">Claims</th><th class="num">Paid</th></tr></thead><tbody>';
+        data.by_hcpcs.forEach(function (r) {
+          html += '<tr><td>' + escapeHtml(r.hcpcs_code) + '</td><td class="num">' + formatNum(r.claim_count) + '</td><td class="num money">' + formatMoney(r.total_paid) + '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+      }
+
+      if (data.by_month && data.by_month.length) {
+        html += '<div class="section"><h3>By claim month (recent)</h3>';
+        html += '<table><thead><tr><th>Month</th><th class="num">Claims</th><th class="num">Paid</th></tr></thead><tbody>';
+        data.by_month.forEach(function (r) {
+          html += '<tr><td>' + escapeHtml(r.claim_from_month) + '</td><td class="num">' + formatNum(r.claim_count) + '</td><td class="num money">' + formatMoney(r.total_paid) + '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+      }
+
+      resultEl.innerHTML = html;
+      resultEl.style.display = 'block';
+    }
+
+    function escapeHtml(s) {
+      if (s == null) return '';
+      var div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var npi = (npiInput.value || '').trim();
+      if (!npi) {
+        showMessage('Please enter a Billing Provider NPI number.', true);
+        return;
+      }
+
+      goBtn.disabled = true;
+      showLoading();
+
+      try {
+        const res = await fetch('/api/summary/' + encodeURIComponent(npi));
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.detail || 'Request failed.', true);
+          return;
+        }
+        renderSummary(data);
+      } catch (err) {
+        showMessage('Network error: ' + err.message, true);
+      } finally {
+        goBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
