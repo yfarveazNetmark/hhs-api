@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supplier Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --text-muted: #71717a;
+      --accent: #22c55e;
+      --accent-dim: #16a34a;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 0.5rem 0; }
+    .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .message {
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+    }
+    .message.error {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .message.empty { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav { margin-bottom: 1rem; font-size: 0.9rem; }
+    .stats-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1rem;
+    }
+    .stats-block p { margin: 0.75rem 0; font-size: 1rem; }
+    .stats-block p:first-child { margin-top: 0; }
+    .stats-block p:last-child { margin-bottom: 0; }
+    .num { font-family: "JetBrains Mono", monospace; font-weight: 500; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav"><a href="/app">← NPI Lookup</a> · <a href="/app/dashboard/comparison">Comparison table</a></div>
+    <h1>Supplier Dashboard</h1>
+    <p class="sub">Statistics for the period 2024-07 to 2024-12: global Medicaid data vs supplier data.</p>
+
+    <div id="message" class="message" style="display: none;"></div>
+    <div id="stats" class="stats-block" style="display: none;"></div>
+  </div>
+
+  <script>
+    const messageEl = document.getElementById('message');
+    const statsEl = document.getElementById('stats');
+
+    function showMessage(text, isError) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + (isError ? 'error' : 'empty');
+      messageEl.style.display = 'block';
+      statsEl.style.display = 'none';
+    }
+
+    function formatNum(n) {
+      if (n == null) return '—';
+      return Number(n).toLocaleString('en-US');
+    }
+
+    function formatMoney(n) {
+      if (n == null) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
+    (async function load() {
+      try {
+        const res = await fetch('/api/dashboard/supplier-stats');
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.detail || 'Request failed.', true);
+          return;
+        }
+        messageEl.style.display = 'none';
+        statsEl.style.display = 'block';
+        const periodStart = data.period_start || '2024-07';
+        const periodEnd = data.period_end || '2024-12';
+        statsEl.innerHTML =
+          '<p>For the months <strong>' + periodStart + '</strong> to <strong>' + periodEnd + '</strong>, in global data there are <span class="num">' + formatNum(data.global_claims) + '</span> claims. Out of which our supplier data has <span class="num">' + formatNum(data.supplier_claims) + '</span> claims.</p>' +
+          '<p>Global payout: <span class="num">' + formatMoney(data.global_payout) + '</span>. Supplier payout: <span class="num">' + formatMoney(data.supplier_payout) + '</span>.</p>' +
+          '<p>Unique service codes in supplier details: <span class="num">' + formatNum(data.unique_service_codes) + '</span>. Unique supplier NPI: <span class="num">' + formatNum(data.unique_supplier_npi) + '</span>.</p>';
+      } catch (err) {
+        showMessage('Network error: ' + err.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>

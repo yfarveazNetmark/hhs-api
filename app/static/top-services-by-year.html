@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top 50 Services by Avg Paid (Year-wise)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --text-muted: #71717a;
+      --accent: #22c55e;
+      --accent-dim: #16a34a;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 0.5rem 0; }
+    .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .controls label { font-size: 0.9rem; color: var(--text-muted); }
+    .controls select {
+      padding: 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+    }
+    .chart-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      height: 600px;
+    }
+    .message {
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+    }
+    .message.error {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .message.empty { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav { margin-bottom: 1rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav"><a href="/app">← NPI Lookup</a> · <a href="/app/top-services-monthly-7years">Top 50 × 12 months (7 years)</a></div>
+    <h1>Top 50 Services by Average Paid</h1>
+    <p class="sub">Bar chart by year. Select a year to view the top 50 services (from services_filtered) by average paid.</p>
+
+    <div id="message" class="message" style="display: none;"></div>
+    <div class="controls" id="controls" style="display: none;">
+      <label for="year">Year</label>
+      <select id="year"></select>
+      <label for="topN">Show top</label>
+      <select id="topN">
+        <option value="10">10</option>
+        <option value="20">20</option>
+        <option value="30">30</option>
+        <option value="40">40</option>
+        <option value="50" selected>50</option>
+      </select>
+    </div>
+    <div class="chart-container" id="chartWrap" style="display: none;">
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const yearSelect = document.getElementById('year');
+    const topNSelect = document.getElementById('topN');
+    const messageEl = document.getElementById('message');
+    const controlsEl = document.getElementById('controls');
+    const chartWrap = document.getElementById('chartWrap');
+    let chartInstance = null;
+    let payload = null;
+
+    function showMessage(text, isError) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + (isError ? 'error' : 'empty');
+      messageEl.style.display = 'block';
+      controlsEl.style.display = 'none';
+      chartWrap.style.display = 'none';
+    }
+
+    function formatMoney(n) {
+      if (n == null) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
+    function renderYearOptions(years) {
+      yearSelect.innerHTML = '';
+      years.forEach(y => {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        yearSelect.appendChild(opt);
+      });
+    }
+
+    function drawChart(year) {
+      const byYear = payload.by_year[String(year)];
+      if (!byYear || !byYear.length) return;
+
+      const topN = Math.min(parseInt(topNSelect.value, 10) || 50, byYear.length);
+      const slice = byYear.slice(0, topN);
+
+      const labels = slice.map(r => (r.service_short_desc || r.service_code || '').slice(0, 35));
+      const dataThisYear = slice.map(r => r.average_paid);
+      const dataOverall = slice.map(r => r.average_paid_overall != null ? r.average_paid_overall : 0);
+
+      if (chartInstance) chartInstance.destroy();
+      const ctx = document.getElementById('chart').getContext('2d');
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Avg paid (this year)',
+              data: dataThisYear,
+              backgroundColor: 'rgba(34, 197, 94, 0.6)',
+              borderColor: 'rgb(34, 197, 94)',
+              borderWidth: 1,
+            },
+            {
+              label: 'Avg paid (overall)',
+              data: dataOverall,
+              backgroundColor: 'rgba(59, 130, 246, 0.5)',
+              borderColor: 'rgb(59, 130, 246)',
+              borderWidth: 1,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { color: '#e4e4e7' } },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) {
+                  return ctx.dataset.label + ': ' + formatMoney(ctx.raw);
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              ticks: { color: '#71717a', callback: v => formatMoney(v) },
+              grid: { color: 'rgba(42, 42, 48, 0.8)' },
+            },
+            y: {
+              ticks: { color: '#e4e4e7', font: { size: 11 } },
+              grid: { display: false },
+            },
+          },
+        },
+      });
+    }
+
+    yearSelect.addEventListener('change', () => {
+      if (payload) drawChart(parseInt(yearSelect.value, 10));
+    });
+    topNSelect.addEventListener('change', () => {
+      if (payload) drawChart(parseInt(yearSelect.value, 10));
+    });
+
+    (async function load() {
+      try {
+        const res = await fetch('/api/charts/top-services-by-year?top_n=50');
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.detail || 'Request failed.', true);
+          return;
+        }
+        payload = data;
+        const years = data.years || [];
+        if (!years.length) {
+          showMessage('No yearly summary data available.', false);
+          return;
+        }
+        messageEl.style.display = 'none';
+        controlsEl.style.display = 'flex';
+        chartWrap.style.display = 'block';
+        renderYearOptions(years);
+        yearSelect.value = years[years.length - 1];
+        drawChart(parseInt(yearSelect.value, 10));
+      } catch (err) {
+        showMessage('Network error: ' + err.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>

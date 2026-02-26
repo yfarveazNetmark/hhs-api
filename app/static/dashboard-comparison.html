@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supplier vs Global Comparison</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --text-muted: #71717a;
+      --accent: #22c55e;
+      --accent-dim: #16a34a;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 0.5rem 0; }
+    .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .message {
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+    }
+    .message.error {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .message.empty { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav { margin-bottom: 1rem; font-size: 0.9rem; }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      margin-bottom: 1rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--surface);
+      border-bottom: 2px solid var(--border);
+      box-shadow: 0 1px 0 var(--border);
+    }
+    th.num, td.num { text-align: right; font-family: "JetBrains Mono", monospace; }
+    tr:last-child td { border-bottom: none; }
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+    .pagination button {
+      padding: 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .pagination button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .pagination .info { color: var(--text-muted); font-size: 0.9rem; }
+    .pagination select {
+      padding: 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding: 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .filters label { font-size: 0.85rem; color: var(--text-muted); display: block; margin-bottom: 0.25rem; }
+    .filters input, .filters select {
+      padding: 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      min-width: 120px;
+    }
+    .filters button {
+      padding: 0.5rem 1rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .filters button:hover { background: var(--accent); color: var(--bg); }
+    .widgets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .widget-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    .widget-card .month { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; margin-bottom: 0.75rem; }
+    .widget-card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.9rem; }
+    .widget-card .row:not(:last-child) { margin-bottom: 0.35rem; }
+    .widget-card .label { color: var(--text-muted); }
+    .widget-card .value { font-family: "JetBrains Mono", monospace; font-weight: 500; }
+    .widget-card .value.gc { color: var(--accent); }
+    .widget-card .value.global { color: #60a5fa; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav"><a href="/app/dashboard">← Dashboard</a> · <a href="/app">NPI Lookup</a></div>
+    <h1>Supplier vs Global Comparison</h1>
+    <p class="sub">Per supplier NPI and service code: claims count and average payout (2024-07 to 2024-12).</p>
+
+    <div id="claimsWidgets" class="widgets-grid" style="display: none;"></div>
+
+    <div id="filters" class="filters">
+      <div>
+        <label for="filterServiceCode">Service code</label>
+        <input type="text" id="filterServiceCode" placeholder="e.g. 99213" />
+      </div>
+      <div>
+        <label for="filterSupplierName">Supplier name</label>
+        <input type="text" id="filterSupplierName" placeholder="Partial name" />
+      </div>
+      <div>
+        <label for="filterMonth">Month</label>
+        <select id="filterMonth">
+          <option value="">All months</option>
+          <option value="2024-07">2024-07</option>
+          <option value="2024-08">2024-08</option>
+          <option value="2024-09">2024-09</option>
+          <option value="2024-10">2024-10</option>
+          <option value="2024-11">2024-11</option>
+          <option value="2024-12">2024-12</option>
+        </select>
+      </div>
+      <div>
+        <label for="sortBy">Sort by</label>
+        <select id="sortBy">
+          <option value="supplier_claims">GC claims</option>
+          <option value="global_claims">Global claims</option>
+          <option value="supplier_avg_payout">Supplier avg payout</option>
+          <option value="global_avg_payout">Global avg payout</option>
+        </select>
+      </div>
+      <div>
+        <label for="sortOrder">Order</label>
+        <select id="sortOrder">
+          <option value="desc">Descending</option>
+          <option value="asc">Ascending</option>
+        </select>
+      </div>
+      <div style="align-self: flex-end;">
+        <button type="button" id="btnApply">Apply</button>
+      </div>
+    </div>
+
+    <div id="message" class="message" style="display: none;"></div>
+    <div id="tableWrap" class="table-wrap" style="display: none;">
+      <table>
+        <thead>
+          <tr>
+            <th>Supplier NPI</th>
+            <th>Supplier Name</th>
+            <th>Service Code</th>
+            <th>Service code description</th>
+            <th class="num">GC claims</th>
+            <th class="num">Global claims</th>
+            <th class="num">GC avg payout</th>
+            <th class="num">Global avg payout</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="pagination" class="pagination" style="display: none;"></div>
+  </div>
+
+  <script>
+    const messageEl = document.getElementById('message');
+    const tableWrap = document.getElementById('tableWrap');
+    const tbody = document.getElementById('tbody');
+    const paginationEl = document.getElementById('pagination');
+    const claimsWidgetsEl = document.getElementById('claimsWidgets');
+
+    let limit = 100;
+    let offset = 0;
+    let total = 0;
+
+    function showMessage(text, isError) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + (isError ? 'error' : 'empty');
+      messageEl.style.display = 'block';
+      tableWrap.style.display = 'none';
+      paginationEl.style.display = 'none';
+    }
+
+    function formatMoney(n) {
+      if (n == null) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatNum(n) {
+      if (n == null) return '—';
+      return Number(n).toLocaleString('en-US');
+    }
+
+    function formatClaimsShort(n) {
+      if (n == null) return '—';
+      var num = Number(n);
+      if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+      if (num >= 1e5) return (num / 1e3).toFixed(0) + 'K';
+      if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+      return String(num);
+    }
+
+    function renderClaimsWidgets(data) {
+      if (!data || !data.months || !data.months.length) return;
+      var gc = data.gc_claims || [];
+      var global = data.global_claims || [];
+      var html = '';
+      for (var i = 0; i < data.months.length; i++) {
+        html += '<div class="widget-card">' +
+          '<div class="month">' + data.months[i] + '</div>' +
+          '<div class="row"><span class="label">GC</span><span class="value gc" title="' + formatNum(gc[i]) + '">' + formatClaimsShort(gc[i]) + '</span></div>' +
+          '<div class="row"><span class="label">Global</span><span class="value global" title="' + formatNum(global[i]) + '">' + formatClaimsShort(global[i]) + '</span></div>' +
+          '</div>';
+      }
+      claimsWidgetsEl.innerHTML = html;
+      claimsWidgetsEl.style.display = 'grid';
+    }
+
+    async function loadChart() {
+      try {
+        var res = await fetch('/api/dashboard/claims-by-month');
+        var data = await res.json();
+        if (!res.ok) return;
+        if (data.months && data.months.length) {
+          renderClaimsWidgets(data);
+        }
+      } catch (err) {}
+    }
+
+    function renderTable(data) {
+      tbody.innerHTML = data.map(function(row) {
+        return '<tr>' +
+          '<td>' + (row.supplier_npi != null ? String(row.supplier_npi) : '—') + '</td>' +
+          '<td>' + (row.supplier_name != null ? String(row.supplier_name) : '—') + '</td>' +
+          '<td>' + (row.service_code != null ? String(row.service_code) : '—') + '</td>' +
+          '<td>' + (row.service_name != null ? String(row.service_name) : '—') + '</td>' +
+          '<td class="num">' + formatNum(row.supplier_claims) + '</td>' +
+          '<td class="num">' + formatNum(row.global_claims) + '</td>' +
+          '<td class="num">' + formatMoney(row.supplier_avg_payout) + '</td>' +
+          '<td class="num">' + formatMoney(row.global_avg_payout) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    function renderPagination() {
+      const from = total === 0 ? 0 : offset + 1;
+      const to = Math.min(offset + limit, total);
+      const prevDisabled = offset <= 0;
+      const nextDisabled = offset + limit >= total;
+      const pageSizeOptions = [50, 100, 200, 500, 1000, 2000];
+      let selectHtml = '<label for="pageSize">Page size</label><select id="pageSize">';
+      pageSizeOptions.forEach(function(n) {
+        selectHtml += '<option value="' + n + '"' + (n === limit ? ' selected' : '') + '>' + n + '</option>';
+      });
+      selectHtml += '</select>';
+      paginationEl.innerHTML =
+        '<button id="btnPrev" ' + (prevDisabled ? 'disabled' : '') + '>Previous</button>' +
+        '<button id="btnNext" ' + (nextDisabled ? 'disabled' : '') + '>Next</button>' +
+        selectHtml +
+        '<span class="info">Showing ' + from + '–' + to + ' of ' + formatNum(total) + '</span>';
+      document.getElementById('btnPrev').onclick = function() {
+        offset = Math.max(0, offset - limit);
+        load();
+      };
+      document.getElementById('btnNext').onclick = function() {
+        offset = offset + limit;
+        load();
+      };
+      document.getElementById('pageSize').onchange = function() {
+        limit = parseInt(this.value, 10);
+        offset = 0;
+        load();
+      };
+    }
+
+    function buildQueryParams() {
+      const serviceCode = document.getElementById('filterServiceCode').value.trim();
+      const supplierName = document.getElementById('filterSupplierName').value.trim();
+      const month = document.getElementById('filterMonth').value;
+      const sortBy = document.getElementById('sortBy').value;
+      const sortOrder = document.getElementById('sortOrder').value;
+      const params = new URLSearchParams();
+      params.set('limit', String(limit));
+      params.set('offset', String(offset));
+      params.set('sort_by', sortBy);
+      params.set('sort_order', sortOrder);
+      if (serviceCode) params.set('service_code', serviceCode);
+      if (supplierName) params.set('supplier_name', supplierName);
+      if (month) params.set('month', month);
+      return params.toString();
+    }
+
+    async function load() {
+      try {
+        const qs = buildQueryParams();
+        const res = await fetch('/api/dashboard/supplier-comparison?' + qs);
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.detail || 'Request failed.', true);
+          return;
+        }
+        total = data.meta ? data.meta.total : 0;
+        messageEl.style.display = 'none';
+        tableWrap.style.display = 'block';
+        paginationEl.style.display = 'flex';
+        renderTable(data.data || []);
+        renderPagination();
+      } catch (err) {
+        showMessage('Network error: ' + err.message, true);
+      }
+    }
+
+    document.getElementById('btnApply').onclick = function() {
+      offset = 0;
+      load();
+    };
+    document.getElementById('filterServiceCode').onkeydown = function(e) {
+      if (e.key === 'Enter') { offset = 0; load(); }
+    };
+    document.getElementById('filterSupplierName').onkeydown = function(e) {
+      if (e.key === 'Enter') { offset = 0; load(); }
+    };
+    document.getElementById('sortBy').onchange = function() { offset = 0; load(); };
+    document.getElementById('sortOrder').onchange = function() { offset = 0; load(); };
+    document.getElementById('filterMonth').onchange = function() { offset = 0; load(); };
+
+    loadChart();
+    load();
+  </script>
+</body>
+</html>

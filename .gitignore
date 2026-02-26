@@ -1,2 +1,6 @@
 .venv
 medicaid.parquet
+yearly_service_averages.parquet
+Line_level.parquet
+monthly_service_averages.parquet
+Supplier_Details.parquet

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top 50 Services × 12 Months (7 Years)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --surface: #18181c;
+      --border: #2a2a30;
+      --text: #e4e4e7;
+      --text-muted: #71717a;
+      --accent: #22c55e;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 0.5rem 0; }
+    .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .chart-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      height: 500px;
+    }
+    .message {
+      padding: 1rem;
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+    }
+    .message.error {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .message.empty { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav { margin-bottom: 1rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav"><a href="/app">← NPI Lookup</a> · <a href="/app/top-services-by-year">Top 50 by year</a></div>
+    <h1>Top 50 Services × 12 Months (7 Years)</h1>
+    <p class="sub">Total average paid for the top 50 services (by overall volume) in each month, for the last 7 years.</p>
+
+    <div id="message" class="message" style="display: none;"></div>
+    <div class="chart-container" id="chartWrap" style="display: none;">
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const COLORS = [
+      'rgb(34, 197, 94)',   'rgb(59, 130, 246)',   'rgb(168, 85, 247)',
+      'rgb(236, 72, 153)',  'rgb(249, 115, 22)',   'rgb(234, 179, 8)',
+      'rgb(20, 184, 166)',
+    ];
+
+    const messageEl = document.getElementById('message');
+    const chartWrap = document.getElementById('chartWrap');
+
+    function showMessage(text, isError) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + (isError ? 'error' : 'empty');
+      messageEl.style.display = 'block';
+      chartWrap.style.display = 'none';
+    }
+
+    function formatMoney(n) {
+      if (n == null) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    }
+
+    (async function load() {
+      try {
+        const res = await fetch('/api/charts/top-services-monthly-7years?top_n=50');
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.detail || 'Request failed.', true);
+          return;
+        }
+        const series = data.series || [];
+        const months = data.months || [1,2,3,4,5,6,7,8,9,10,11,12];
+        if (!series.length) {
+          showMessage('No monthly summary data available.', false);
+          return;
+        }
+
+        messageEl.style.display = 'none';
+        chartWrap.style.display = 'block';
+
+        const labels = months.map(m => MONTH_NAMES[m - 1]);
+        const datasets = series.map((s, i) => ({
+          label: String(s.year),
+          data: s.values,
+          borderColor: COLORS[i % COLORS.length],
+          backgroundColor: COLORS[i % COLORS.length].replace('rgb', 'rgba').replace(')', ', 0.15)'),
+          borderWidth: 2,
+          fill: false,
+          tension: 0.2,
+        }));
+
+        new Chart(document.getElementById('chart').getContext('2d'), {
+          type: 'line',
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { color: '#e4e4e7' } },
+              tooltip: {
+                callbacks: { label: ctx => ctx.dataset.label + ': ' + formatMoney(ctx.raw) },
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: '#71717a' },
+                grid: { color: 'rgba(42, 42, 48, 0.8)' },
+              },
+              y: {
+                beginAtZero: true,
+                ticks: { color: '#71717a', callback: v => formatMoney(v) },
+                grid: { color: 'rgba(42, 42, 48, 0.8)' },
+              },
+            },
+          },
+        });
+      } catch (err) {
+        showMessage('Network error: ' + err.message, true);
+      }
+    })();
+  </script>
+</body>
+</html>
